@@ -20,7 +20,8 @@ return{
         backgrounds = { 'Type', 'Type', 'Type', 'Type', 'Type', 'Type' },
         foregrounds = { 'Type', 'Type', 'Type', 'Type', 'Type', 'Type' },
         -- Default icons are too small
-        icons = {'I. ', 'II. ', 'III. ', 'IIII. ', 'IV. ', 'V. '},
+        -- icons = {'I. ', 'II. ', 'III. ', 'IIII. ', 'IV. ', 'V. '},
+        icons = false,
         sign = false,  -- No extra icons in the sign column
         position = 'overlay',  -- Overlays the '#' with a cleaner title style
       },
