@@ -110,6 +110,142 @@ for level = 2, 6 do
   vim.api.nvim_set_hl(0, ('@markup.heading.%d.markdown'):format(level), heading_blue)
 end
 
+---------- MARKDOWN TABLES -----------------------------------------------------
+-- Add display-only padding. Leave the source visible while editing a table.
+do
+  local api = vim.api
+  local ns = api.nvim_create_namespace 'markdown-tables'
+  local group = api.nvim_create_augroup('markdown-tables', { clear = true })
+  local query
+
+  local function pad(buf, row, col, count, char)
+    if count <= 0 then return end
+    api.nvim_buf_set_extmark(buf, ns, row, col, {
+      virt_text = { { (char or ' '):rep(count), 'Normal' } },
+      virt_text_pos = 'inline',
+    })
+  end
+
+  local function render_table(buf, first, last)
+    local rows, widths, align = {}, {}, {}
+    local origin = 0
+    for i, line in ipairs(api.nvim_buf_get_lines(buf, first, last, false)) do
+      if line:find '\t' then return end -- Tab widths change as virtual padding shifts the text.
+      -- Keep empty cells and existing spaces, which the parser can omit.
+      local start = #line:match '^[ >]*'
+      if line:sub(start + 1, start + 1) == '|' then start = start + 1 end
+      origin = math.max(origin, start)
+      local cells = {}
+      rows[i] = cells
+      local function add_cell(stop)
+        local raw = line:sub(start + 1, stop)
+        local text = vim.trim(raw)
+        local col = #cells + 1
+        local left = #raw:match '^ *'
+        local right = #raw - left - #text
+        local width = api.nvim_strwidth(raw)
+        local required = width
+        if i == 2 then
+          align[col] = text
+        else
+          if left == 0 then required = required + 1 end
+          if right == 0 then required = required + 1 end
+        end
+        widths[col] = math.max(widths[col] or 3, required)
+        cells[col] = { start = start, stop = stop, left = left, right = right, width = width }
+        start = stop + 1
+      end
+      -- Mask escaped bytes without shifting the byte offsets used by extmarks.
+      for pipe in line:gsub('\\.', '  '):gmatch '()|' do
+        if pipe > start then add_cell(pipe - 1) end
+      end
+      if line:find('%S', start + 1) then add_cell(#line) end
+    end
+
+    for i, cells in ipairs(rows) do
+      local row = first + i - 1
+      if cells[1] then pad(buf, row, 0, origin - cells[1].start) end
+      for col, cell in ipairs(cells) do
+        local extra = widths[col] - cell.width
+        if i == 2 then
+          pad(buf, row, cell.start + cell.left + 1, extra, '-')
+        else
+          local marker = align[col] or ''
+          local space = extra + cell.left + cell.right
+          local left = 1
+          if marker:sub(-1) == ':' then
+            left = marker:sub(1, 1) == ':' and math.floor(space / 2) or space - 1
+          end
+          local before = math.max(0, math.min(left - cell.left, extra))
+          pad(buf, row, cell.start, before)
+          pad(buf, row, cell.stop, extra - before)
+        end
+      end
+    end
+  end
+
+  api.nvim_create_autocmd('FileType', {
+    group = group,
+    pattern = 'markdown',
+    callback = function(ev)
+      local buf = ev.buf
+      local ok, parser = pcall(vim.treesitter.get_parser, buf, 'markdown')
+      if not ok or not parser then return end
+      if not query then
+        local valid, compiled = pcall(vim.treesitter.query.parse, 'markdown', '(pipe_table) @table')
+        if not valid then return end
+        query = compiled
+      end
+      local tick, ranges
+      local function refresh()
+        if tick == vim.b[buf].changedtick then return end
+        local tree = parser:parse()[1]
+        api.nvim_buf_clear_namespace(buf, ns, 0, -1)
+        ranges = {}
+        for _, node in query:iter_captures(tree:root(), buf) do
+          local first, _, last = node:range()
+          ranges[first] = last
+          render_table(buf, first, last)
+        end
+        tick = vim.b[buf].changedtick
+      end
+
+      api.nvim_clear_autocmds({ group = group, buf = buf })
+      api.nvim_create_autocmd('FileType', {
+        group = group,
+        buf = buf,
+        callback = function()
+          api.nvim_buf_clear_namespace(buf, ns, 0, -1)
+          api.nvim_clear_autocmds({ group = group, buf = buf })
+        end,
+      })
+      api.nvim_create_autocmd('InsertEnter', {
+        group = group,
+        buf = buf,
+        callback = function()
+          local row = api.nvim_win_get_cursor(0)[1] - 1
+          for first, last in pairs(ranges) do
+            if row >= first and row < last then
+              api.nvim_buf_clear_namespace(buf, ns, first, last)
+              tick = nil
+              break
+            end
+          end
+        end,
+      })
+      -- ModeChanged also covers Ctrl-C, which skips InsertLeave.
+      api.nvim_create_autocmd({ 'ModeChanged', 'TextChanged', 'BufWinEnter' }, {
+        group = group,
+        buf = buf,
+        callback = function(event)
+          if event.event ~= 'ModeChanged' or vim.v.event.new_mode == 'n' then refresh() end
+        end,
+      })
+      refresh()
+    end,
+  })
+end
+
 ---------- BLACK BACKGROUND ----------------------------------------------------
 
 -- Set pure black background for colorscheme by default
@@ -227,5 +363,14 @@ vim.keymap.set('n', '<leader>s', function() create_sidebar() end, { desc = 'togg
 -- Package management
 vim.keymap.set('n', '<leader>pl', function() vim.pack.update(nil, { offline = true }) end, { desc = 'list installed' })
 vim.keymap.set('n', '<leader>pu', function() vim.pack.update() end, { desc = 'update all' })
+
+-- Toggle text wrap, which is mainly for markdown tables.
+vim.keymap.set('n', '<leader>w', function() vim.wo.wrap = not vim.wo.wrap
+  if vim.wo.wrap then
+    print 'text wrap enabled'
+  else
+    print 'text wrap disabled'
+  end
+end, { desc = 'toggle wordwrap' })
 
 -- vim: ts=2 sts=-1 sw=2 et
