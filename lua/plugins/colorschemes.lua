@@ -4,7 +4,7 @@ NOTE:
 ==================== COLORSCHEMES                ====================
 =====================================================================
 --]]
--- The active default colorscheme (`vim.g.active_colorscheme`) is set in `init.lua`.
+-- The active default colorscheme (`vim.g.active_colorscheme`) is set in `full-init.lua`.
 
 -- Colorize window separator to be able to tell splits apart easier.
 -- This only works if using global statuline, which is set by:

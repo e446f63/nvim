@@ -11,7 +11,7 @@ return {
   {
     'nvim-lualine/lualine.nvim',
     cond = function()
-      --This variable is set in 'init.lua'
+      --This variable is set in 'full-init.lua'
       return vim.g.active_statusline == 'lualine'
     end,
     config = function()
@@ -19,7 +19,7 @@ return {
       -- set the theme to the default 'auto' unless one of the 'if' branches below overrides it.
       local lualine_theme = 'auto'
 
-      -- NOTE: If active colorscheme is set to 'ayu' in init.lua, 
+      -- NOTE: If active colorscheme is set to 'ayu' in full-init.lua,
       -- customize inactive statusline and ayu_dark theme
       if vim.g.active_colorscheme == 'ayu' then
         -- The defaults are at `~/.local/share/nvim/lazy/lualine.nvim/lua/lualine/themes`
@@ -59,7 +59,7 @@ return {
 
         lualine_theme = custom_ayu_dark
 
-      -- NOTE: If active colorscheme is set to 'shatur-ayu-dark' in init.lua, 
+      -- NOTE: If active colorscheme is set to 'shatur-ayu-dark' in full-init.lua,
       -- use lualine's regular 'ayu' theme.
       elseif vim.g.active_colorscheme == 'shatur-ayu-dark' then
         lualine_theme = require('lualine.themes.ayu')

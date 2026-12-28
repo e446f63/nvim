@@ -31,7 +31,7 @@ return {
       -- - sr)'  - [S]urround [R]eplace [)] [']
       require('mini.surround').setup()
 
-      -- set this variable in 'init.lua'
+      -- set this variable in 'full-init.lua'
       if vim.g.active_statusline == 'mini.statusline' then
         local statusline = require 'mini.statusline'
         -- set use_icons to true if you have a Nerd Font

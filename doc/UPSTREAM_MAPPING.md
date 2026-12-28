@@ -12,8 +12,8 @@ instead of:
 
 ## Top-Level Structure
 
-- Upstream `init.lua`
-  - this repo splits that behavior across modules
+- `init.lua` is the lightweight default for everyday editing and SSH sessions.
+- `full-init.lua` loads the modular Kickstart-derived config with `nvim -u ~/.config/nvim/full-init.lua`. The local mappings below refer to that config.
 - Machine-specific integrations
   - upstream usually has none
   - this repo keeps them under `lua/local/plugins/*`
@@ -26,7 +26,7 @@ Upstream location:
 - `init.lua`
 
 Local location:
-- `init.lua`
+- `full-init.lua`
 
 Notes:
 - Keep obvious top-level editor identity here.
@@ -43,6 +43,7 @@ Upstream location:
 - inline plugin specs in `init.lua`
 
 Local location:
+- `full-init.lua` loads Lazy and imports the plugin specs.
 - `lua/plugins/*`
 - `lua/local/plugins/*`
 
@@ -145,7 +146,7 @@ Local location:
 - `lua/plugins/colorschemes.lua`
 
 Notes:
-- Actual active theme is selected from `init.lua` via `vim.g.active_colorscheme`.
+- Actual active theme is selected from `full-init.lua` via `vim.g.active_colorscheme`.
 
 ### Markdown rendering
 
