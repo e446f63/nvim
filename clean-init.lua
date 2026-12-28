@@ -121,6 +121,14 @@ vim.api.nvim_set_hl(0, 'Normal', { bg = '#000000', update = true })
 -- `pcall` to silently fail when running on Windows where the script doesn't exist
 pcall(require, 'scripts.windows-init-sync')
 
+-- Keep vim.pack review commands visible while scrolling.
+vim.api.nvim_create_autocmd('FileType', {
+  pattern = 'nvim-pack',
+  callback = function()
+    vim.wo[0][0].winbar = ' :w Apply updates    :q Close    K Details    [[ / ]] Navigate    gra Actions'
+  end,
+})
+
 ---------- PLUGINS -------------------------------------------------------------
 
 vim.pack.add {
