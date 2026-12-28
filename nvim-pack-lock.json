@@ -1,5 +1,9 @@
 {
   "plugins": {
+    "render-markdown.nvim": {
+      "rev": "980585a14875971b375d7736e1ac35152834fce0",
+      "src": "https://github.com/MeanderingProgrammer/render-markdown.nvim"
+    },
     "which-key": {
       "rev": "3aab2147e74890957785941f0c1ad87d0a44c15a",
       "src": "https://github.com/folke/which-key.nvim"
