@@ -51,10 +51,6 @@ end
 
 ---------- SETTINGS ------------------------------------------------------------
 
-vim.g.netrw_banner = 0
-vim.g.netrw_liststyle = 3 -- tree view
-vim.g.netrw_winsize = 25
-
 vim.g.have_nerd_font = true
 
 vim.o.breakindent = true
@@ -143,59 +139,70 @@ require('which-key').setup {
 }
 
 ---------- SIDEBAR -------------------------------------------------------------
--- Create a read-only left sidebar (experimental)
-
--- File the sidebar will use: 'blank.txt' | 'lines.txt' | 'text.txt'
-local sidebar_filename = 'blank.txt'
+local function is_sidebar(win)
+  return vim.w[win].sidebar and vim.bo[vim.api.nvim_win_get_buf(win)].filetype == 'directory'
+end
 
 -- If sidebar is the last window, close it
 vim.api.nvim_create_autocmd('WinEnter', {
   callback = function()
-    if vim.fn.winnr('$') == 1 -- confirm only 1 window exists
-      and vim.api.nvim_buf_get_name(0):match(sidebar_filename .. '$')
-      then
-        vim.cmd.quit()
-      end
-    end,
-  })
+    if vim.fn.winnr('$') == 1 and is_sidebar(0) then vim.cmd.quit() end
+  end,
+})
+
+-- Directory buffers can be shared with ordinary windows. Check the window at keypress.
+local function open_entry(cmd, action)
+  local path = vim.fs.joinpath(vim.api.nvim_buf_get_name(0), vim.api.nvim_get_current_line())
+  if not vim.w.sidebar or vim.fn.isdirectory(path) == 1 then
+    local native = vim.w.sidebar and 'open' or action
+    vim.api.nvim_feedkeys(vim.keycode('<Plug>(nvim-dir-' .. native .. ')'), 'm', false)
+    return
+  end
+
+  -- Focus the editor on the right so any new split also gets focus.
+  local target = vim.fn.win_getid(vim.fn.winnr('l'))
+  if target == vim.api.nvim_get_current_win() then return end
+  vim.api.nvim_set_current_win(target)
+  vim.api.nvim_cmd({ cmd = cmd, args = { path }, magic = { file = false, bar = false } }, {})
+end
+
+-- Wait for dir.lua to install its default mappings.
+vim.api.nvim_create_autocmd('FileType', {
+  pattern = 'directory',
+  callback = vim.schedule_wrap(function(ev)
+    if not vim.api.nvim_buf_is_valid(ev.buf) then return end
+    local opts = { buffer = ev.buf }
+    vim.keymap.set('n', '<CR>', function() open_entry('edit', 'open') end, opts)
+    vim.keymap.set('n', '<M-v>', function() open_entry('vsplit', 'vsplit') end, opts)
+    vim.keymap.set('n', '<M-h>', function() open_entry('split', 'split') end, opts)
+  end),
+})
 
 -- Create the sidebar
 local function create_sidebar()
-  -- Define the file to open in the sidebar
-  local sidebar_file = vim.fn.stdpath 'config' .. '/assets/sidebar/' .. sidebar_filename
-
   -- Close if already open
-  for _, win in ipairs(vim.api.nvim_list_wins()) do
-    local b = vim.api.nvim_win_get_buf(win)
-    if vim.api.nvim_buf_get_name(b):match(sidebar_filename .. '$') then
-      vim.api.nvim_win_close(win, true)
+  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    if is_sidebar(win) then
+      vim.api.nvim_win_close(win, false)
       return
     end
   end
 
-  -- Create a new buffer directly (false = unlisted, true = scratch)
-  local buf = vim.fn.bufadd(sidebar_file)
-
-  -- Load buffer and configure it
-  vim.fn.bufload(buf)
-  vim.bo[buf].buftype = 'nofile'
-  vim.bo[buf].bufhidden = 'wipe'
-  vim.bo[buf].swapfile = false
-
-  -- Open the split natively
-  -- 'false' prevents entering the window
-  vim.api.nvim_open_win(buf, false, {
+  local win = vim.api.nvim_open_win(0, false, {
     split = 'left',
     width = 30,
     style = 'minimal',
   })
+  vim.api.nvim_win_call(win, function() vim.cmd.edit('.') end)
+  vim.wo[win].winfixwidth = true
+  vim.w[win].sidebar = true
 end
 
 -- Create the sidebar by default, but after Neovim launches
 vim.api.nvim_create_autocmd('VimEnter', {
   callback = function()
     -- Only auto-open the sidebar if a file was passed at launch
-    if vim.fn.argc() > 0 then create_sidebar() end
+    if vim.fn.argc() > 0 then vim.schedule(create_sidebar) end
   end,
   once = true,
 })
@@ -211,7 +218,7 @@ vim.keymap.set('n', '<C-l>', '<C-w><C-l>', { desc = 'Move focus to the right win
 vim.keymap.set('n', '<C-j>', '<C-w><C-j>', { desc = 'Move focus to the lower window' })
 vim.keymap.set('n', '<C-k>', '<C-w><C-k>', { desc = 'Move focus to the upper window' })
 
--- Open the Neovim config directory in Netrw
+-- Open the Neovim config directory in dir.lua
 vim.keymap.set('n', '<leader>n', function() vim.cmd.edit(vim.fn.stdpath 'config') end, { desc = 'neovim files' })
 
 -- Toggle the sidebar
